@@ -1,0 +1,5 @@
+1. fix categories $ sign to etb or nothing
+2. add edit categories option
+3. add payment dates
+
+emulator = emulator -avd Pixel_6a

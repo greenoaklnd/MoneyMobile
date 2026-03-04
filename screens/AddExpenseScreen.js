@@ -1,18 +1,29 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, Button, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Picker } from '@react-native-picker/picker';
 
-const categories = ["groceries", "bills", "personal", "doggy", "takeout", "house", "car", "misc", "health"];
+const categories = ["groceries", "bills", "personal", "doggy", "takeout", "house", "car", "misc", "mercy","cafe","guests","health"];
 
-export default function AddExpenseScreen({ navigation }) {
+// Helper to format date nicely
+const formatDate = (date) => {
+  const options = { year: 'numeric', month: 'short', day: 'numeric' };
+  return date.toLocaleDateString(undefined, options); // e.g., "Dec 25, 2025"
+};
+
+export default function AddExpenseScreen({ navigation, route }) {
+  const initialDate =
+    route?.params?.date ? new Date(route.params.date) : new Date();
+
   const [category, setCategory] = useState(categories[0]);
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(new Date());
+  const [date, setDate] = useState(initialDate);
   const [showPicker, setShowPicker] = useState(false);
 
+
+  // Save expense to AsyncStorage
   const saveExpense = async () => {
     if (!category || !amount) return;
 
@@ -20,7 +31,7 @@ export default function AddExpenseScreen({ navigation }) {
       category,
       description,
       amount: parseFloat(amount),
-      date: date.toISOString().split('T')[0], // YYYY-MM-DD
+      date: date.toISOString().split('T')[0], // ISO format
     };
 
     const stored = await AsyncStorage.getItem('expenses');
@@ -31,47 +42,92 @@ export default function AddExpenseScreen({ navigation }) {
     navigation.goBack();
   };
 
-  const showDatePicker = () => setShowPicker(true);
-  const onChange = (event, selectedDate) => {
-    setShowPicker(Platform.OS === 'ios'); // keep open on iOS
+  // Show date picker
+  const showDatePicker = () => {
+    if (Platform.OS === 'android') {
+      DateTimePickerAndroid.open({
+        value: date,
+        onChange: (event, selectedDate) => {
+          if (event.type === 'set' && selectedDate) setDate(selectedDate);
+        },
+        mode: 'date',
+        is24Hour: true,
+      });
+    } else {
+      setShowPicker(true); // iOS inline picker
+    }
+  };
+
+  // iOS inline picker change
+  const onChangeIOS = (event, selectedDate) => {
+    setShowPicker(false); // hide picker after selection
     if (selectedDate) setDate(selectedDate);
   };
 
+  const fieldContainerStyle = { marginBottom: 20 };
+
   return (
     <View style={{ padding: 20 }}>
-      <Text>Category</Text>
-      <Picker
-        selectedValue={category}
-        onValueChange={(itemValue) => setCategory(itemValue)}
-        style={{ borderWidth: 1, marginBottom: 10 }}
-      >
-        {categories.map((cat) => (
-          <Picker.Item label={cat} value={cat} key={cat} />
-        ))}
-      </Picker>
+      {/* Category */}
+      <View style={fieldContainerStyle}>
+        <Text>Category</Text>
+        <View
+          style={{
+            borderWidth: 1,
+            borderColor: 'black',
+            borderRadius: 4,
+            overflow: 'hidden',
+            marginTop: 5,
+          }}
+        >
+          <Picker
+            selectedValue={category}
+            onValueChange={(itemValue) => setCategory(itemValue)}
+            style={{ color: 'black' }}
+          >
+            {categories.map((cat) => (
+              <Picker.Item label={cat} value={cat} key={cat} />
+            ))}
+          </Picker>
+        </View>
+      </View>
 
-      <Text>Description</Text>
-      <TextInput
-        value={description}
-        onChangeText={setDescription}
-        style={{ borderWidth: 1, marginBottom: 10, padding: 8 }}
-      />
+      {/* Amount */}
+      <View style={fieldContainerStyle}>
+        <Text>Amount</Text>
+        <TextInput
+          value={amount}
+          onChangeText={setAmount}
+          keyboardType="numeric"
+          style={{ borderWidth: 1, borderColor: 'black', padding: 8, marginTop: 5 }}
+        />
+      </View>
 
-      <Text>Amount</Text>
-      <TextInput
-        value={amount}
-        onChangeText={setAmount}
-        keyboardType="numeric"
-        style={{ borderWidth: 1, marginBottom: 10, padding: 8 }}
-      />
+      {/* Description */}
+      <View style={fieldContainerStyle}>
+        <Text>Description</Text>
+        <TextInput
+          value={description}
+          onChangeText={setDescription}
+          style={{ borderWidth: 1, borderColor: 'black', padding: 8, marginTop: 5 }}
+        />
+      </View>
 
-      <Text>Date</Text>
-      <Button title={date.toISOString().split('T')[0]} onPress={showDatePicker} />
+      {/* Date */}
+      <View style={fieldContainerStyle}>
+        <Text>Date</Text>
+        <Button title={formatDate(date)} onPress={showDatePicker} />
+        {Platform.OS === 'ios' && showPicker && (
+          <DateTimePicker
+            value={date}
+            mode="date"
+            display="spinner"
+            onChange={onChangeIOS}
+          />
+        )}
+      </View>
 
-      {showPicker && (
-        <DateTimePicker value={date} mode="date" display="default" onChange={onChange} />
-      )}
-
+      {/* Save Button */}
       <Button title="Save Expense" onPress={saveExpense} />
     </View>
   );

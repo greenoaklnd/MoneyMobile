@@ -3,13 +3,14 @@ import React, { useEffect, useState } from 'react';
 import { View, FlatList, Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+
 export default function ExpensesScreen() {
   const [expenses, setExpenses] = useState([]);
-
   useEffect(() => {
     const loadExpenses = async () => {
       const stored = await AsyncStorage.getItem('expenses');
       const list = stored ? JSON.parse(stored) : [];
+      const sorted = list.sort((a, b) => new Date(b.date) - new Date(a.date));
       setExpenses(list);
     };
     loadExpenses();
